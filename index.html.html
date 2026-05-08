@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black"/>
+<title>LavaRápido</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap');
+:root {
+  --bg:#f2f1ed; --surface:#fff; --surface2:#eae9e3;
+  --border:rgba(0,0,0,0.09); --border2:rgba(0,0,0,0.15);
+  --text:#1c1c1a; --muted:#7a7972; --hint:#b0afa6;
+  --green:#2e6010; --green-bg:#e8f3da; --green-mid:#639922;
+  --red:#922929; --red-bg:#fbeaea; --red-mid:#E24B4A;
+  --blue:#145090; --blue-bg:#e3eef9; --blue-mid:#378ADD;
+  --accent:#0F6E56; --accent-bg:#E1F5EE; --accent-mid:#1D9E75;
+  --r:10px; --rl:14px;
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --bg:#171715; --surface:#202020; --surface2:#2a2a28;
+    --border:rgba(255,255,255,0.07); --border2:rgba(255,255,255,0.13);
+    --text:#eeedea; --muted:#888780; --hint:#4a4a48;
+    --green:#8fc44e; --green-bg:#162e06;
+    --red:#e88080; --red-bg:#2e0f0f;
+    --blue:#7ab8ef; --blue-bg:#081e35;
+    --accent:#4dcca8; --accent-bg:#03241c; --accent-mid:#1D9E75;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+/* AUTH */
+#auth-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px;}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:28px 24px;width:100%;max-width:360px;}
+.auth-logo{font-size:22px;font-weight:600;text-align:center;margin-bottom:24px;}
+.auth-logo span{color:var(--accent-mid);}
+.field{margin-bottom:14px;}
+.field label{font-size:12px;color:var(--muted);display:block;margin-bottom:5px;}
+.field input{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:10px 13px;font-size:15px;color:var(--text);font-family:inherit;outline:none;}
+.field input:focus{border-color:var(--accent-mid);box-shadow:0 0 0 3px var(--accent-bg);}
+.btn-primary{width:100%;background:var(--accent-mid);color:#fff;border:none;border-radius:var(--r);padding:12px;font-size:15px;font-weight:500;font-family:inherit;cursor:pointer;margin-top:4px;}
+.btn-primary:active{opacity:.85;}
+.auth-switch{text-align:center;margin-top:16px;font-size:13px;color:var(--muted);}
+.auth-switch a{color:var(--accent-mid);cursor:pointer;text-decoration:none;font-weight:500;}
+.auth-error{font-size:13px;color:var(--red);text-align:center;margin-top:10px;min-height:18px;}
+/* APP */
+#app-screen{display:none;}
+/* Header */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:13px 16px;position:sticky;top:0;z-index:100;}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.logo{font-size:16px;font-weight:600;}
+.logo span{color:var(--accent-mid);}
+.btn-logout{background:none;border:1px solid var(--border2);border-radius:8px;padding:4px 11px;font-size:12px;color:var(--muted);cursor:pointer;font-family:inherit;}
+/* Nav */
+.nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px;}
+.nav::-webkit-scrollbar{display:none;}
+.nav-btn{padding:6px 14px;border-radius:20px;border:1px solid var(--border2);font-size:13px;cursor:pointer;background:transparent;color:var(--muted);white-space:nowrap;font-family:inherit;}
+.nav-btn.active{background:var(--accent-bg);color:var(--accent);border-color:var(--accent-mid);font-weight:500;}
+/* Content */
+.content{padding:14px 14px 80px;max-width:680px;margin:0 auto;}
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:14px 16px;margin-bottom:12px;}
+.card-title{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;}
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px;}
+@media(min-width:480px){.metrics{grid-template-columns:repeat(4,1fr);}}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;}
+.metric-label{font-size:11px;color:var(--muted);margin-bottom:5px;}
+.metric-val{font-size:19px;font-weight:600;line-height:1;margin-bottom:3px;}
+.metric-sub{font-size:11px;color:var(--muted);}
+.c-green{color:var(--green);} .c-red{color:var(--red);} .c-blue{color:var(--blue);} .c-accent{color:var(--accent);}
+/* Period tabs */
+.period-tabs{display:flex;gap:5px;margin-bottom:12px;}
+.ptab{padding:5px 13px;border-radius:20px;border:1px solid var(--border2);font-size:13px;cursor:pointer;background:transparent;color:var(--muted);font-family:inherit;}
+.ptab.active{background:var(--accent-bg);color:var(--accent);border-color:var(--accent-mid);font-weight:500;}
+/* Month nav */
+.month-nav{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.mnav-btn{background:none;border:1px solid var(--border2);border-radius:8px;padding:5px 11px;font-size:14px;cursor:pointer;color:var(--text);font-family:inherit;}
+.month-lbl{flex:1;text-align:center;font-size:14px;font-weight:500;}
+/* Chart */
+.chart-wrap{display:flex;align-items:flex-end;gap:4px;height:72px;}
+.bar-col{display:flex;flex-direction:column;align-items:center;flex:1;height:100%;justify-content:flex-end;}
+.bar-fill{width:100%;border-radius:3px 3px 0 0;min-height:2px;background:var(--accent-mid);}
+.bar-fill.today{background:var(--accent);}
+.bar-lbl{font-size:9px;color:var(--hint);margin-top:3px;}
+.bar-val{font-size:9px;color:var(--muted);margin-bottom:2px;}
+/* Form */
+.form-row{display:grid;gap:8px;grid-template-columns:1fr 1fr;}
+@media(min-width:480px){.form-row.cols4{grid-template-columns:auto 1fr 1fr 1fr auto;}}
+.fg{display:flex;flex-direction:column;gap:4px;}
+.fg label{font-size:12px;color:var(--muted);}
+.fg select,.fg input{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-size:14px;color:var(--text);font-family:inherit;outline:none;width:100%;}
+.fg select:focus,.fg input:focus{border-color:var(--accent-mid);}
+.btn-add{background:var(--accent-mid);color:#fff;border:none;border-radius:var(--r);padding:10px 16px;font-size:14px;font-weight:500;font-family:inherit;cursor:pointer;white-space:nowrap;}
+.btn-add:active{opacity:.85;}
+.btn-sm{background:none;border:1px solid var(--border2);border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer;color:var(--muted);font-family:inherit;}
+.btn-sm:active{background:var(--surface2);}
+.btn-danger{color:var(--red);border-color:var(--red-bg);}
+/* Entries */
+.entry{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);gap:8px;}
+.entry:last-child{border-bottom:none;}
+.entry-left{flex:1;min-width:0;}
+.entry-desc{font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.entry-meta{font-size:11px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.badge{display:inline-block;font-size:10px;padding:1px 7px;border-radius:20px;font-weight:500;}
+.badge-entrada{background:var(--green-bg);color:var(--green);}
+.badge-saida{background:var(--red-bg);color:var(--red);}
+.badge-pix{background:var(--blue-bg);color:var(--blue);}
+.badge-dinheiro{background:#faeeda;color:#633806;}
+.entry-val{font-size:14px;font-weight:500;flex-shrink:0;}
+.btn-del{background:none;border:none;color:var(--hint);cursor:pointer;font-size:20px;padding:2px 5px;line-height:1;border-radius:6px;flex-shrink:0;}
+.btn-del:active{background:var(--red-bg);color:var(--red);}
+/* Clients */
+.client-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:13px 15px;margin-bottom:10px;}
+.client-name{font-size:15px;font-weight:500;color:var(--text);}
+.client-meta{font-size:12px;color:var(--muted);margin-top:3px;}
+.client-stats{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;}
+.cstat{background:var(--surface2);border-radius:var(--r);padding:8px 12px;flex:1;min-width:80px;}
+.cstat-val{font-size:16px;font-weight:600;color:var(--text);}
+.cstat-lbl{font-size:10px;color:var(--muted);margin-top:2px;}
+.client-hist{margin-top:10px;border-top:1px solid var(--border);padding-top:10px;}
+.client-hist-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.client-hist-row:last-child{border-bottom:none;}
+/* Services */
+.svc-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);}
+.svc-item:last-child{border-bottom:none;}
+.svc-name{font-size:14px;color:var(--text);}
+.svc-price{font-size:14px;font-weight:500;color:var(--green);}
+/* Rankings */
+.rank-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);}
+.rank-row:last-child{border-bottom:none;}
+.rank-name{font-size:13px;color:var(--text);min-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0;}
+.rank-bar-wrap{flex:1;background:var(--surface2);border-radius:4px;height:7px;overflow:hidden;}
+.rank-bar-fill{height:7px;border-radius:4px;background:var(--accent-mid);}
+.rank-val{font-size:11px;color:var(--muted);min-width:36px;text-align:right;}
+/* Empty */
+.empty{text-align:center;padding:28px 0;font-size:13px;color:var(--muted);}
+/* Search */
+.search-wrap{position:relative;margin-bottom:12px;}
+.search-wrap input{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px 9px 36px;font-size:14px;color:var(--text);font-family:inherit;outline:none;}
+.search-wrap input:focus{border-color:var(--accent-mid);}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:15px;color:var(--hint);}
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 20px;border-radius:20px;font-size:13px;font-weight:500;z-index:999;opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+/* Spinner */
+.spinner{display:inline-block;width:18px;height:18px;border:2px solid var(--border2);border-top-color:var(--accent-mid);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-center{display:flex;align-items:center;justify-content:center;padding:32px;gap:10px;color:var(--muted);font-size:14px;}
+/* Divider */
+.section-filter{display:flex;gap:5px;margin-bottom:10px;}
+.sf{padding:4px 11px;border-radius:20px;border:1px solid var(--border2);font-size:12px;cursor:pointer;background:transparent;color:var(--muted);font-family:inherit;}
+.sf.active{background:var(--accent-bg);color:var(--accent);border-color:var(--accent-mid);font-weight:500;}
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">Lava<span>Rápido</span></div>
+    <div id="auth-form-login">
+      <div class="field"><label>Email</label><input type="email" id="login-email" placeholder="seu@email.com" autocomplete="email"/></div>
+      <div class="field"><label>Senha</label><input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password"/></div>
+      <button class="btn-primary" onclick="doLogin()">Entrar</button>
+      <div class="auth-error" id="login-err"></div>
+      <div class="auth-switch">Não tem conta? <a onclick="showRegister()">Criar conta</a></div>
+    </div>
+    <div id="auth-form-register" style="display:none;">
+      <div class="field"><label>Email</label><input type="email" id="reg-email" placeholder="seu@email.com" autocomplete="email"/></div>
+      <div class="field"><label>Senha (mínimo 6 caracteres)</label><input type="password" id="reg-pass" placeholder="••••••••" autocomplete="new-password"/></div>
+      <button class="btn-primary" onclick="doRegister()">Criar conta</button>
+      <div class="auth-error" id="reg-err"></div>
+      <div class="auth-switch">Já tem conta? <a onclick="showLogin()">Entrar</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+  <div class="header">
+    <div class="header-top">
+      <div class="logo">Lava<span>Rápido</span></div>
+      <button class="btn-logout" onclick="doLogout()">Sair</button>
+    </div>
+    <div class="nav">
+      <button class="nav-btn active" onclick="goTo('dashboard',this)">Dashboard</button>
+      <button class="nav-btn" onclick="goTo('lancamentos',this)">Lançamentos</button>
+      <button class="nav-btn" onclick="goTo('clientes',this)">Clientes</button>
+      <button class="nav-btn" onclick="goTo('servicos',this)">Serviços</button>
+    </div>
+  </div>
+  <div class="content" id="page-content"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'COLOQUE_SUA_URL_AQUI';
+const SUPABASE_KEY = 'COLOQUE_SUA_ANON_KEY_AQUI';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const MESES_S = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+
+let currentUser = null;
+let currentPage = 'dashboard';
+let dashPeriod = 'mes';
+let viewYear = new Date().getFullYear();
+let viewMonth = new Date().getMonth();
+let entriesFilter = 'todos';
+let clientSearch = '';
+
+// ---- AUTH ----
+sb.auth.onAuthStateChange((event, session) => {
+  currentUser = session?.user || null;
+  if (currentUser) {
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display = 'block';
+    seedServicos();
+    renderPage();
+  } else {
+    document.getElementById('auth-screen').style.display = 'flex';
+    document.getElementById('app-screen').style.display = 'none';
+  }
+});
+
+function showRegister() {
+  document.getElementById('auth-form-login').style.display = 'none';
+  document.getElementById('auth-form-register').style.display = 'block';
+}
+function showLogin() {
+  document.getElementById('auth-form-register').style.display = 'none';
+  document.getElementById('auth-form-login').style.display = 'block';
+}
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  document.getElementById('login-err').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+  if (error) document.getElementById('login-err').textContent = 'Email ou senha incorretos.';
+}
+async function doRegister() {
+  const email = document.getElementById('reg-email').value.trim();
+  const pass = document.getElementById('reg-pass').value;
+  document.getElementById('reg-err').textContent = '';
+  if (pass.length < 6) { document.getElementById('reg-err').textContent = 'Senha precisa ter 6+ caracteres.'; return; }
+  const { error } = await sb.auth.signUp({ email, password: pass });
+  if (error) document.getElementById('reg-err').textContent = error.message;
+  else { toast('Conta criada! Verifique seu email.'); showLogin(); }
+}
+async function doLogout() {
+  await sb.auth.signOut();
+}
+
+// ---- SEED SERVIÇOS ----
+async function seedServicos() {
+  const { data } = await sb.from('servicos').select('id').eq('user_id', currentUser.id).limit(1);
+  if (data && data.length === 0) {
+    const defaults = [
+      { nome: 'Ducha', preco: 30 },
+      { nome: 'Lavagem simples', preco: 50 },
+      { nome: 'Clareamento de faróis', preco: 80 },
+      { nome: 'Remoção de chuva ácida', preco: 120 },
+      { nome: 'Cristalização', preco: 200 },
+      { nome: 'Restauração de plásticos externos', preco: 150 },
+    ].map(s => ({ ...s, user_id: currentUser.id }));
+    await sb.from('servicos').insert(defaults);
+  }
+}
+
+// ---- NAVIGATION ----
+function goTo(page, el) {
+  currentPage = page;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  renderPage();
+}
+
+function renderPage() {
+  const el = document.getElementById('page-content');
+  el.innerHTML = '<div class="loading-center"><div class="spinner"></div> Carregando...</div>';
+  if (currentPage === 'dashboard') renderDashboard();
+  else if (currentPage === 'lancamentos') renderLancamentos();
+  else if (currentPage === 'clientes') renderClientes();
+  else if (currentPage === 'servicos') renderServicos();
+}
+
+// ---- UTILS ----
+function fmtBRL(v) { return 'R$ ' + Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtDate(d) { if (!d) return ''; const [y,m,dd] = d.split('-'); return dd+'/'+m+'/'+y; }
+function todayStr() { return new Date().toLocaleDateString('sv'); }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function getMonthRange() {
+  const s = `${viewYear}-${String(viewMonth+1).padStart(2,'0')}-01`;
+  const last = new Date(viewYear, viewMonth+1, 0).getDate();
+  const e = `${viewYear}-${String(viewMonth+1).padStart(2,'0')}-${last}`;
+  return { s, e };
+}
+
+// ---- DASHBOARD ----
+async function renderDashboard() {
+  const el = document.getElementById('page-content');
+  const today = todayStr();
+
+  let s, e;
+  if (dashPeriod === 'dia') { s = today; e = today; }
+  else if (dashPeriod === 'semana') {
+    const d = new Date(); d.setDate(d.getDate()-6);
+    s = d.toLocaleDateString('sv'); e = today;
+  } else {
+    const r = getMonthRange(); s = r.s; e = r.e;
+  }
+
+  const { data: items } = await sb.from('lancamentos')
+    .select('*').eq('user_id', currentUser.id)
+    .gte('data', s).lte('data', e).order('data',{ascending:false}).order('hora',{ascending:false});
+
+  const entradas = (items||[]).filter(l => l.tipo==='entrada');
+  const saidas = (items||[]).filter(l => l.tipo==='saida');
+  const totalEnt = entradas.reduce((a,l)=>a+Number(l.valor),0);
+  const totalSai = saidas.reduce((a,l)=>a+Number(l.valor),0);
+  const lucro = totalEnt - totalSai;
+  const margem = totalEnt > 0 ? Math.round((lucro/totalEnt)*100) : 0;
+  const carros = entradas.length;
+  const ticket = carros > 0 ? Math.round(totalEnt/carros) : 0;
+  const margemCls = margem >= 40 ? 'c-green' : margem >= 15 ? 'c-blue' : 'c-red';
+
+  // chart last 14 days
+  const chartDays = [];
+  for (let i=13;i>=0;i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const ds = d.toLocaleDateString('sv');
+    const val = (items||[]).filter(l=>l.data===ds&&l.tipo==='entrada').reduce((a,l)=>a+Number(l.valor),0);
+    chartDays.push({ lbl: MESES_S[d.getMonth()]+' '+d.getDate(), val, isToday: ds===today });
+  }
+  const chartMax = Math.max(...chartDays.map(d=>d.val),1);
+
+  // services ranking
+  const svcCounts = {};
+  const svcTotals = {};
+  entradas.forEach(l => {
+    const k = l.descricao;
+    svcCounts[k] = (svcCounts[k]||0)+1;
+    svcTotals[k] = (svcTotals[k]||0)+Number(l.valor);
+  });
+  const topSvcs = Object.entries(svcCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const topMax = topSvcs.length > 0 ? topSvcs[0][1] : 1;
+
+  const periodLabel = dashPeriod === 'dia' ? 'Hoje'
+    : dashPeriod === 'semana' ? 'Esta semana'
+    : MESES[viewMonth] + ' ' + viewYear;
+
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div style="font-size:13px;color:var(--muted);">${periodLabel}</div>
+    </div>
+
+    <div class="period-tabs">
+      <button class="ptab ${dashPeriod==='mes'?'active':''}" onclick="setDashPeriod('mes',this)">Mês</button>
+      <button class="ptab ${dashPeriod==='semana'?'active':''}" onclick="setDashPeriod('semana',this)">Semana</button>
+      <button class="ptab ${dashPeriod==='dia'?'active':''}" onclick="setDashPeriod('dia',this)">Hoje</button>
+    </div>
+
+    ${dashPeriod==='mes'?`
+    <div class="month-nav">
+      <button class="mnav-btn" onclick="changeMonth(-1)">←</button>
+      <div class="month-lbl">${MESES[viewMonth]} ${viewYear}</div>
+      <button class="mnav-btn" onclick="changeMonth(1)">→</button>
+    </div>`:''}
+
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">💰 Faturamento</div><div class="metric-val c-green">${fmtBRL(totalEnt)}</div><div class="metric-sub">${entradas.length} entradas</div></div>
+      <div class="metric"><div class="metric-label">📤 Saídas</div><div class="metric-val c-red">${fmtBRL(totalSai)}</div><div class="metric-sub">${saidas.length} gastos</div></div>
+      <div class="metric"><div class="metric-label">📊 Lucro</div><div class="metric-val ${lucro>=0?'c-green':'c-red'}">${fmtBRL(lucro)}</div><div class="metric-sub ${margemCls}">margem ${margem}%</div></div>
+      <div class="metric"><div class="metric-label">🚗 Carros</div><div class="metric-val c-blue">${carros}</div><div class="metric-sub">ticket R$ ${ticket}</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Faturamento — últimos 14 dias</div>
+      <div class="chart-wrap">
+        ${chartDays.map(d=>`<div class="bar-col">
+          <div class="bar-val">${d.val>0?'R$'+Math.round(d.val):''}</div>
+          <div class="bar-fill${d.isToday?' today':''}" style="height:${Math.max(Math.round((d.val/chartMax)*65),d.val>0?4:2)}px;"></div>
+          <div class="bar-lbl">${d.lbl}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Serviços mais feitos</div>
+      ${topSvcs.length===0?'<div class="empty">Sem dados neste período.</div>':
+        topSvcs.map(([name,count])=>`
+        <div class="rank-row">
+          <div class="rank-name">${esc(name)}</div>
+          <div class="rank-bar-wrap"><div class="rank-bar-fill" style="width:${Math.round((count/topMax)*100)}%"></div></div>
+          <div class="rank-val" style="min-width:56px;">${fmtBRL(svcTotals[name])}</div>
+          <div class="rank-val">${count}×</div>
+        </div>`).join('')
+      }
+    </div>
+
+    <div class="card">
+      <div class="card-title">Formas de pagamento</div>
+      ${renderPagamentos(entradas)}
+    </div>
+  `;
+}
+
+function renderPagamentos(entradas) {
+  const pix = entradas.filter(l=>l.pagamento==='pix').reduce((a,l)=>a+Number(l.valor),0);
+  const din = entradas.filter(l=>l.pagamento==='dinheiro').reduce((a,l)=>a+Number(l.valor),0);
+  const total = pix + din || 1;
+  if (pix===0&&din===0) return '<div class="empty">Sem dados.</div>';
+  return `
+    <div class="rank-row">
+      <div class="rank-name">Pix</div>
+      <div class="rank-bar-wrap"><div class="rank-bar-fill" style="width:${Math.round((pix/total)*100)}%;background:var(--blue-mid);"></div></div>
+      <div class="rank-val">${fmtBRL(pix)}</div>
+    </div>
+    <div class="rank-row">
+      <div class="rank-name">Dinheiro</div>
+      <div class="rank-bar-wrap"><div class="rank-bar-fill" style="width:${Math.round((din/total)*100)}%;background:#BA7517;"></div></div>
+      <div class="rank-val">${fmtBRL(din)}</div>
+    </div>`;
+}
+
+function setDashPeriod(p, el) {
+  dashPeriod = p;
+  if (p==='dia'||p==='semana') { viewYear=new Date().getFullYear(); viewMonth=new Date().getMonth(); }
+  renderDashboard();
+}
+function changeMonth(dir) {
+  viewMonth += dir;
+  if (viewMonth>11){viewMonth=0;viewYear++;}
+  if (viewMonth<0){viewMonth=11;viewYear--;}
+  renderDashboard();
+}
+
+// ---- LANÇAMENTOS ----
+async function renderLancamentos() {
+  const el = document.getElementById('page-content');
+  const { data: svcs } = await sb.from('servicos').select('*').eq('user_id',currentUser.id).eq('ativo',true).order('nome');
+  const { data: clts } = await sb.from('clientes').select('id,nome').eq('user_id',currentUser.id).order('nome');
+
+  const r = getMonthRange();
+  const { data: items } = await sb.from('lancamentos')
+    .select('*, clientes(nome)')
+    .eq('user_id',currentUser.id)
+    .gte('data',r.s).lte('data',r.e)
+    .order('data',{ascending:false}).order('hora',{ascending:false});
+
+  const filtered = (items||[]).filter(l => entriesFilter==='todos' || l.tipo===entriesFilter);
+
+  const svcOptions = (svcs||[]).map(s=>`<option value="${esc(s.nome)}" data-preco="${s.preco}">${esc(s.nome)} — ${fmtBRL(s.preco)}</option>`).join('');
+  const cltOptions = '<option value="">— sem cliente —</option>'+(clts||[]).map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+
+  el.innerHTML = `
+    <div class="month-nav">
+      <button class="mnav-btn" onclick="changeLancMonth(-1)">←</button>
+      <div class="month-lbl">${MESES[viewMonth]} ${viewYear}</div>
+      <button class="mnav-btn" onclick="changeLancMonth(1)">→</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Novo lançamento</div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <div class="fg">
+          <label>Tipo</label>
+          <select id="f-tipo" onchange="onTipoChange()">
+            <option value="entrada">+ Entrada (serviço)</option>
+            <option value="saida">− Saída (gasto)</option>
+          </select>
+        </div>
+        <div class="fg" id="f-svc-group">
+          <label>Serviço</label>
+          <select id="f-svc" onchange="onSvcChange()">${svcOptions}</select>
+        </div>
+      </div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <div class="fg">
+          <label>Descrição</label>
+          <input type="text" id="f-desc" placeholder="ex: shampoo 500ml"/>
+        </div>
+        <div class="fg">
+          <label>Valor (R$)</label>
+          <input type="number" id="f-valor" placeholder="0,00" min="0" step="0.01" inputmode="decimal"/>
+        </div>
+      </div>
+      <div class="form-row" style="margin-bottom:10px;" id="f-extra-row">
+        <div class="fg" id="f-pag-group">
+          <label>Pagamento</label>
+          <select id="f-pag">
+            <option value="pix">Pix</option>
+            <option value="dinheiro">Dinheiro</option>
+          </select>
+        </div>
+        <div class="fg" id="f-clt-group">
+          <label>Cliente (opcional)</label>
+          <select id="f-clt">${cltOptions}</select>
+        </div>
+      </div>
+      <button class="btn-add" style="width:100%;" onclick="addLancamento()">+ Adicionar</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>${MESES[viewMonth]} ${viewYear}</span>
+        <span style="font-size:12px;font-weight:400;">${filtered.length} registros</span>
+      </div>
+      <div class="section-filter">
+        <button class="sf ${entriesFilter==='todos'?'active':''}" onclick="setEntriesFilter('todos',this)">Todos</button>
+        <button class="sf ${entriesFilter==='entrada'?'active':''}" onclick="setEntriesFilter('entrada',this)">Entradas</button>
+        <button class="sf ${entriesFilter==='saida'?'active':''}" onclick="setEntriesFilter('saida',this)">Saídas</button>
+      </div>
+      ${filtered.length===0?'<div class="empty">Nenhum lançamento neste período.</div>':
+        filtered.map(l=>`
+        <div class="entry">
+          <div class="entry-left">
+            <div class="entry-desc">${esc(l.descricao)}</div>
+            <div class="entry-meta">
+              ${fmtDate(l.data)} ${l.hora?l.hora.substring(0,5):''}
+              <span class="badge badge-${l.tipo}">${l.tipo}</span>
+              ${l.pagamento?`<span class="badge badge-${l.pagamento}">${l.pagamento}</span>`:''}
+              ${l.clientes?`<span style="color:var(--blue);">👤 ${esc(l.clientes.nome)}</span>`:''}
+            </div>
+          </div>
+          <div class="entry-val ${l.tipo==='entrada'?'c-green':'c-red'}">${l.tipo==='entrada'?'+':'−'}${fmtBRL(l.valor)}</div>
+          <button class="btn-del" onclick="delLancamento('${l.id}')">×</button>
+        </div>`).join('')
+      }
+    </div>
+  `;
+
+  onTipoChange();
+  onSvcChange();
+}
+
+function onTipoChange() {
+  const tipo = document.getElementById('f-tipo')?.value;
+  if (!tipo) return;
+  const isSaida = tipo === 'saida';
+  document.getElementById('f-svc-group').style.display = isSaida ? 'none' : '';
+  document.getElementById('f-pag-group').style.display = isSaida ? 'none' : '';
+  document.getElementById('f-clt-group').style.display = isSaida ? 'none' : '';
+  if (isSaida) {
+    document.getElementById('f-desc').placeholder = 'ex: shampoo demolidor 500ml';
+    document.getElementById('f-valor').value = '';
+  } else {
+    document.getElementById('f-desc').placeholder = 'deixe vazio para usar o serviço';
+  }
+}
+
+function onSvcChange() {
+  const sel = document.getElementById('f-svc');
+  if (!sel) return;
+  const opt = sel.options[sel.selectedIndex];
+  const preco = opt?.dataset?.preco;
+  if (preco) document.getElementById('f-valor').value = preco;
+  document.getElementById('f-desc').value = '';
+}
+
+async function addLancamento() {
+  const tipo = document.getElementById('f-tipo').value;
+  const isSaida = tipo === 'saida';
+  const descInput = document.getElementById('f-desc').value.trim();
+  const svcSel = document.getElementById('f-svc');
+  const descFinal = isSaida ? descInput : (descInput || svcSel?.options[svcSel?.selectedIndex]?.text?.split(' —')[0] || descInput);
+  const valor = parseFloat(document.getElementById('f-valor').value);
+  if (!descFinal) { toast('Informe a descrição.'); return; }
+  if (isNaN(valor)||valor<=0) { toast('Informe o valor.'); return; }
+  const pagamento = isSaida ? null : document.getElementById('f-pag').value;
+  const clienteId = isSaida ? null : (document.getElementById('f-clt').value || null);
+  const now = new Date();
+  const hora = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':00';
+
+  const { error } = await sb.from('lancamentos').insert({
+    user_id: currentUser.id, tipo, descricao: descFinal,
+    valor, pagamento, cliente_id: clienteId,
+    data: todayStr(), hora
+  });
+  if (error) { toast('Erro ao salvar.'); return; }
+  toast(tipo==='entrada' ? '✓ Entrada registrada!' : '✓ Saída registrada!');
+  viewYear = now.getFullYear(); viewMonth = now.getMonth();
+  renderLancamentos();
+}
+
+async function delLancamento(id) {
+  if (!confirm('Remover este lançamento?')) return;
+  await sb.from('lancamentos').delete().eq('id',id).eq('user_id',currentUser.id);
+  toast('Removido.');
+  renderLancamentos();
+}
+
+function setEntriesFilter(f, el) {
+  entriesFilter = f;
+  document.querySelectorAll('.sf').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderLancamentos();
+}
+
+function changeLancMonth(dir) {
+  viewMonth += dir;
+  if (viewMonth>11){viewMonth=0;viewYear++;}
+  if (viewMonth<0){viewMonth=11;viewYear--;}
+  renderLancamentos();
+}
+
+// ---- CLIENTES ----
+async function renderClientes() {
+  const el = document.getElementById('page-content');
+  const { data: clientes } = await sb.from('clientes').select('*').eq('user_id',currentUser.id).order('nome');
+  const { data: lancs } = await sb.from('lancamentos').select('cliente_id,valor,descricao,data').eq('user_id',currentUser.id).eq('tipo','entrada').not('cliente_id','is',null);
+
+  const statsMap = {};
+  (lancs||[]).forEach(l => {
+    if (!statsMap[l.cliente_id]) statsMap[l.cliente_id] = { total:0, visitas:0, svcs:{}, ultima:'' };
+    statsMap[l.cliente_id].total += Number(l.valor);
+    statsMap[l.cliente_id].visitas++;
+    statsMap[l.cliente_id].svcs[l.descricao] = (statsMap[l.cliente_id].svcs[l.descricao]||0)+1;
+    if (l.data > statsMap[l.cliente_id].ultima) statsMap[l.cliente_id].ultima = l.data;
+  });
+
+  const filtered = (clientes||[]).filter(c => !clientSearch || c.nome.toLowerCase().includes(clientSearch.toLowerCase()) || (c.telefone||'').includes(clientSearch));
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-title">Novo cliente</div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <div class="fg"><label>Nome</label><input type="text" id="c-nome" placeholder="Nome do cliente"/></div>
+        <div class="fg"><label>Telefone</label><input type="tel" id="c-tel" placeholder="(xx) xxxxx-xxxx" inputmode="tel"/></div>
+      </div>
+      <button class="btn-add" style="width:100%;" onclick="addCliente()">+ Cadastrar cliente</button>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" placeholder="Buscar cliente por nome ou telefone..." value="${esc(clientSearch)}" oninput="clientSearch=this.value;renderClientes()"/>
+    </div>
+
+    <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">${filtered.length} cliente${filtered.length!==1?'s':''}</div>
+
+    ${filtered.length===0?'<div class="empty">Nenhum cliente cadastrado ainda.</div>':
+      filtered.map(c => {
+        const st = statsMap[c.id] || { total:0, visitas:0, svcs:{}, ultima:'' };
+        const favSvc = Object.entries(st.svcs).sort((a,b)=>b[1]-a[1])[0];
+        return `
+        <div class="client-card">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;">
+            <div>
+              <div class="client-name">${esc(c.nome)}</div>
+              <div class="client-meta">${c.telefone?'📞 '+esc(c.telefone):''} ${st.ultima?'· última visita '+fmtDate(st.ultima):''}</div>
+            </div>
+            <button class="btn-del" onclick="delCliente('${c.id}')" style="font-size:16px;color:var(--hint);">×</button>
+          </div>
+          <div class="client-stats">
+            <div class="cstat"><div class="cstat-val c-blue">${st.visitas}</div><div class="cstat-lbl">visitas</div></div>
+            <div class="cstat"><div class="cstat-val c-green">${fmtBRL(st.total)}</div><div class="cstat-lbl">total gasto</div></div>
+            <div class="cstat"><div class="cstat-val" style="font-size:13px;">${favSvc?esc(favSvc[0]):'—'}</div><div class="cstat-lbl">serviço favorito</div></div>
+          </div>
+        </div>`;
+      }).join('')
+    }
+  `;
+}
+
+async function addCliente() {
+  const nome = document.getElementById('c-nome').value.trim();
+  const telefone = document.getElementById('c-tel').value.trim();
+  if (!nome) { toast('Informe o nome do cliente.'); return; }
+  const { error } = await sb.from('clientes').insert({ user_id: currentUser.id, nome, telefone: telefone||null });
+  if (error) { toast('Erro ao salvar.'); return; }
+  toast('✓ Cliente cadastrado!');
+  renderClientes();
+}
+
+async function delCliente(id) {
+  if (!confirm('Remover este cliente? O histórico de serviços não será apagado.')) return;
+  await sb.from('clientes').delete().eq('id',id).eq('user_id',currentUser.id);
+  toast('Cliente removido.');
+  renderClientes();
+}
+
+// ---- SERVIÇOS ----
+async function renderServicos() {
+  const el = document.getElementById('page-content');
+  const { data: svcs } = await sb.from('servicos').select('*').eq('user_id',currentUser.id).order('nome');
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-title">Adicionar serviço</div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <div class="fg"><label>Nome do serviço</label><input type="text" id="s-nome" placeholder="ex: Polimento"/></div>
+        <div class="fg"><label>Preço (R$)</label><input type="number" id="s-preco" placeholder="0,00" min="0" step="0.01" inputmode="decimal"/></div>
+      </div>
+      <button class="btn-add" style="width:100%;" onclick="addServico()">+ Adicionar serviço</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Seus serviços</div>
+      ${(svcs||[]).length===0?'<div class="empty">Nenhum serviço.</div>':
+        (svcs||[]).map(s=>`
+        <div class="svc-item">
+          <div>
+            <div class="svc-name">${esc(s.nome)}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="svc-price">${fmtBRL(s.preco)}</div>
+            <button class="btn-del" onclick="delServico('${s.id}')">×</button>
+          </div>
+        </div>`).join('')
+      }
+    </div>
+  `;
+}
+
+async function addServico() {
+  const nome = document.getElementById('s-nome').value.trim();
+  const preco = parseFloat(document.getElementById('s-preco').value);
+  if (!nome) { toast('Informe o nome.'); return; }
+  if (isNaN(preco)||preco<0) { toast('Informe o preço.'); return; }
+  const { error } = await sb.from('servicos').insert({ user_id: currentUser.id, nome, preco });
+  if (error) { toast('Erro ao salvar.'); return; }
+  toast('✓ Serviço adicionado!');
+  renderServicos();
+}
+
+async function delServico(id) {
+  if (!confirm('Remover este serviço?')) return;
+  await sb.from('servicos').delete().eq('id',id).eq('user_id',currentUser.id);
+  toast('Removido.');
+  renderServicos();
+}
+</script>
+</body>
+</html>
